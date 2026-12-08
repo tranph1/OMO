@@ -1,0 +1,94 @@
+Vytvoř prototyp webové aplikace dle následujících požadavků.
+1. Základní popis
+Název procesu
+Objednaní jídla prostřednictvím dovozové aplikace
+Cíl procesu
+Doručení objednávky zákazníkovy
+Popis 
+Proces začíná ve chvíli, kdy zákazník v aplikaci vybere jídlo, zadá doručovací adresu a potvrdí platbu. Systém platbu autorizuje a odešle objednávku do terminálu restaurace. Kuchyně jídlo připraví, zkontroluje a zabalí do termobalu k přepravě.
+Paralelně s přípravou systém vyhledá nejbližšího kurýra. Ten zakázku přijme, vyzvedne zabalené jídlo v restauraci a převeze ho na adresu zákazníka, který může cestu sledovat v aplikaci v reálném čase.
+Proces končí předáním teplého jídla zákazníkovi a potvrzením doručení v aplikaci. Zákazník tak získává požadovanou hodnotu bez nutnosti opustit domov, s možností následně službu ohodnotit.
+2. Katalog funkčních a nefunkčních požadavků
+2.1 Funkční požadavky
+
+ID	Požadavek	Vazba na TO-BE	Priorita
+01	Systém umožní zákazníkovi objednat jídlo 	User Task „Vytvořit objednávku“	M
+02	Systém zpracuje platbu přes externí platební bránu včetně ošetření chyb	Sub-process „Zaplatit objednávku“ + Error Boundary Event	M
+03	Systém odešle restauraci informace o objednávce po přijetí platby	Send Task „Potvrdit objednávku“ + Message Flow do Restaurace	M
+04	Systém vyhodnotí vytížení kuchyně a automaticky navýší odhadovaný čas doručení a informuje zákazníka.	Service Task „Navýšit odhadovaný čas doručení“	M
+05	Systém vyhledá nejbližšího kurýra a předá mu nabídku zakázky k rozhodnutí.	Service Task „Vyhledat nejbližšího kurýra“ + User Task „Rozhodnout o zakázce“	M
+06	Systém automaticky vyhledá dalšího kurýra při odmítnutí.	XOR Gateway „Kurýr přijme?“ (větev Ne)	S
+07	Systém automaticky zruší objednávku při nenajití kurýra, vrátí platbu a zašle zákazníkovi notifikaci o zrušení.	XOR Gateway „Nalezen kurýr?“ (větev Ne) + Service Task „Vrátit peníze“	S
+08	Systém zajistí doručení všech stavových notifikací zákazníkovi	Message End Events v bazénu Dovozová společnost a Restaurace	M
+09	Kurýr po přijetí zakázky potvrdí její vyzvednutí a následné doručení zákazníkovi.	User Tasks „Přijmout zakázku“ -> Manual Task „Vyzvednout objednávku“ -> Manual Task „Doručit objednávku“	M
+10	Systém odešle zákazníkovi notifikaci o doručení objednávky a umožní mu objednávku přijmout a ohodnotit.	Message End Event + Manual Task „Přijmout objednávku“ -> User Task „Ohodnotit“	C
+
+2.2 Nefunkční požadavky
+JAK systém funguje (výkon, bezpečnost, dostupnost, použitelnost)
+ID	Oblast	Požadavek
+01	Výkon	Odeslání potvrzené objednávky do kuchyně restaurace a vyhledání prvního vhodného kurýra proběhne do 2 sekund od přijetí platby, aby byla eliminována doba zpracování na vstupu.
+02	Výkon	Zpracování požadavku na platební bráně a doručení odpovědi (Platba přijata / chyba) proběhne standardně do 5 sekund s jasně definovaným časovým limitem (timeout) pro případ výpadku brány.
+03	Dostupnost	Klíčové části systému pro objednávání, platby a předávání zakázek do restaurací budou dostupné minimálně 99,5 % času, se zvláštním důrazem na plynulý chod během obědových a večerních špiček.
+04	Dostupnost	V případě nedostupnosti externí platební brány nebo doručovací notifikace systém zachytí výjimku a provede bezpečné storno.
+05	Bezpečnost	Veškerá komunikace mezi zákazníkem, systémem platformy, restaurací a externí platební bránou bude šifrována (TLS) a citlivá platební data nebudou ukládána přímo v aplikaci platformy.
+06	Bezpečnost	Přístup k akcím v jednotlivých bazénech a drahách (kuchař, kurýr, zákazník) bude řízen autentizací a autorizací podle role tak, aby nikdo nemohl neoprávněně měnit stav cizí objednávky.
+07	Použitelnost	Stavové notifikace (navýšení odhadovaného času doručení, zrušení objednávky, doručení) budou srozumitelné a jednoznačně čitelné na mobilních zařízeních bez nutnosti složitého dohledávání.
+08	Použitelnost	Rozhraní pro kurýra a restauraci umožní rychlé a přehledné potvrzení klíčových kroků (Rozhodnout o zakázce, Přijmout/Vyzvednout/Doručit, Připravit/Zabalit) na jeden až dva dotyky v provozním režimu.
+
+3. Use Case
+3.1. UC01: Vytvoření a zaplacení objednávky
+•	Aktér: Zákazník
+•	Vstupní podmínka: Zákazník je identifikován v aplikaci, má vybranou restauraci a dostupné položky v košíku.
+•	Hlavní scénář: 
+o	Zákazník vytvoří a odešle objednávku (Vytvořit objednávku).
+o	Systém spustí platební podproces (Zaplatit objednávku) a předá požadavek na externí Platební bránu.
+o	Platební brána vrátí potvrzení o úspěšné platbě (Platba přijata).
+o	Systém objednávku potvrdí (Potvrdit objednávku) a automaticky odešle do bazénu Restaurace bez ručního přepisu obsluhou.
+o	Zákazník přejde do stavu čekání na vyřízení (Čekat na objednávku).
+•	Alternativy:
+o	A1 – Odmítnutí platby: Pokud Platební brána platbu zamítne nebo dojde k chybě, aktivuje se chybové ošetření (Error Boundary Event), objednávka se automaticky zruší (Zrušit objednávku) a zákazník obdrží notifikaci o zrušení.
+•	Akceptační kritérium: Potvrzená a zaplacená objednávka je automaticky předána do restaurace a při neúspěšné platbě nedojde ke vzniku platné zakázky ani k uvíznutí stavu.
+
+3.2. UC02: Řízení kapacity kuchyně a příprava objednávky
+•	Aktér: Restaurace
+•	Vstupní podmínka: Restaurace obdržela potvrzenou a uhrazenou objednávku ze systému platformy.
+•	Hlavní scénář: 
+o	Systém po přijetí objednávky vyhodnotí aktuální vytížení kuchyně (Dostatečná kapacita kuchyně?).
+o	Při dostatečné kapacitě (Ano) kuchař připraví pokrm (Připravit jídlo) a následně jej zabalí (Zabalit jídlo).
+o	Po zabalení objednávky restaurace dokončí svůj krok a vyšle signál/notifikaci pro navazující zajištění doručení.
+•	Alternativy:
+o	A1 – Nedostatečná kapacita kuchyně (špička): Brána vyhodnotí přetížení (Ne), systém automaticky navýší odhadovaný čas doručení (Navýšit odhadovaný čas doručení), odešle zákazníkovi notifikaci o navýšení času a tok pokračuje k přípravě a zabalení jídla.
+•	Akceptační kritérium: Každá přijatá objednávka je řádně připravena a zabalena, při vytížení kuchyně je zákazník automaticky informován o upraveném čase doručení a doba čekání v kuchyni se pohybuje v cílovém rozmezí 3–5 min.
+3.3. UC03: Vyhledání kurýra a doručení objednávky
+•	Aktér: Kurýr
+•	Vstupní podmínka: Objednávka je připravena a zabalena v restauraci.
+•	Hlavní scénář: 
+o	Kurýrní aplikace vyhledá dostupného kurýra (Vyhledat nejbližšího kurýra).
+o	Po nalezení kurýra (Nalezen kurýr? = Ano) kurýr vyhodnotí nabídku (Rozhodnout o zakázce) a zakázku přijme (Kurýr přijme? = Ano -> Přijmout zakázku).
+o	Kurýr vyzvedne objednávku v restauraci (Vyzvednout objednávku) a doručí ji zákazníkovi (Doručit objednávku).
+o	Systém odešle notifikaci o doručení a zákazník objednávku převezme a ohodnotí (Přijmout objednávku, Ohodnotit).
+•	Alternativy:
+o	A1 – Kurýr nabídku odmítne: Při volbě Ne u Kurýr přijme? se proces vrací k vyhledání dalšího vhodného kurýra.
+o	A2 – Nenalezen žádný kurýr: Pokud není k dispozici žádný kurýr (Nalezen kurýr? = Ne), systém automaticky vrátí platbu (Vrátit peníze), zruší objednávku a zašle zákazníkovi notifikaci o zrušení.
+•	Akceptační kritérium: Přidělená zakázka je doručena a zákazník obdrží notifikaci o doručení; pokud kurýr není dostupný, proběhne automatické vrácení peněz a informování zákazníka bez neřešených zakázek.
+
+4. Datové entity
+Přehled datových entit a jejich atributů
+4.1 Entita Objednávka
+•	Stavy: Vytvořená → Zaplacená → Potvrzená → V přípravě (příp. S upraveným časem doručení) → Zabalená → V doručení → Doručená / Zrušená (s vrácením platby)
+•	Hlavní atributy: číslo objednávky, zákazník, restaurace, položky objednávky, celková částka, stav objednávky, odhadovaný čas doručení, kurýr, hodnocení, časy změn stavu
+4.2 Entita Platba
+•	Stavy: Čekající → Přijatá / Zamítnutá / Chyba (timeout) → Vrácena (při stornu po nenalezení kurýra)
+•	Hlavní atributy: číslo platby, objednávka, částka, měna, platební metoda, identifikátor transakce platební brány, stav platby, důvod chyby/vrácení, časy změn stavu
+4.3 Entita Kurýr
+•	Stavy: Offline → Dostupný → Nabídka odeslána → Přijal zakázku / Odmítl zakázku → Vyzvedává / Doručuje → Dostupný
+•	Hlavní atributy: ID kurýra, jméno, stav dostupnosti, aktuální poloha, přidělená objednávka, reakce na nabídku, čas změny stavu
+4.4 Entita Restaurace
+•	Stavy: Uzavřena → Otevřena (běžný provoz) → Vytížená / Špička (omezená kapacita)
+•	Hlavní atributy: ID restaurace, název, provozní stav, aktuální kapacita kuchyně, maximální kapacita kuchyně, základní doba přípravy, čas aktualizace kapacity
+4.5 Entita Notifikace
+•	Stavy: Připravena → Odeslána → Doručena zákazníkovi / Selhala
+•	Hlavní atributy: ID notifikace, objednávka, příjemce (zákazník), typ zprávy (navýšení času doručení, zrušení objednávky, doručení), stav doručení, čas odeslání
+4.6 Entita Zákazník
+•	Hlavní atributy: ID zákazníka, jméno, kontaktní údaj pro notifikace, doručovací adresa, historie objednávek
+

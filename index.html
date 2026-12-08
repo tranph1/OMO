@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Doručuj - prototyp objednávky</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <button class="brand" type="button" aria-label="Domů">
+        <span class="brand-mark">D</span>
+        <span>Doručuj</span>
+      </button>
+      <nav class="role-switcher" aria-label="Role">
+        <button class="role-button active" type="button" data-role="customer">Zákazník</button>
+        <button class="role-button" type="button" data-role="restaurant">Restaurace</button>
+        <button class="role-button" type="button" data-role="courier">Kurýr</button>
+      </nav>
+      <div class="profile">
+        <button class="icon-button" type="button" aria-label="Notifikace">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          <span class="notification-dot"></span>
+        </button>
+        <span class="avatar">JK</span>
+      </div>
+    </header>
+
+    <main id="app"></main>
+
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
